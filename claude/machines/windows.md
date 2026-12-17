@@ -50,8 +50,23 @@ prompts, so no private data. Backup of the earlier config: `config.yaml.bak-befo
 Discord is connected (own bot, gateway log shows it connecting). The
 gateway auto-starts at login through a Startup folder login item
 (`Startup\Hermes_Gateway.vbs`), NOT a Scheduled Task: `hermes gateway install` fell back
-to it because the UAC prompt was skipped. Remove it with `hermes gateway uninstall`. The
-Mac is not running Hermes at the moment, so this PC is the only Discord host.
+to it because the UAC prompt was skipped. Remove it with `hermes gateway uninstall`
+(it hung without a console when tried on 2026-12-16; deleting the .vbs does the same).
+
+**Desktop app (2026-12-16).** The Hermes desktop app (MSIX package
+`NousResearch.HermesBundled`, Hermes Agent 1.0.6) is installed beside the CLI (0.23.0) and
+shares the same home `%LOCALAPPDATA%\hermes`. On first launch it migrated `config.yaml`
+(backups in `backups\config\`), enabled plugins the CLI cannot load, and replaced the
+running gateway with its own bundled runtime. The gateway runs detached, so the app window
+can be closed. Its runtime is reachable as the alias
+`%LOCALAPPDATA%\Microsoft\WindowsApps\hermes.exe` (stable across app updates); the CLI's
+`bin\hermes.exe` comes first on PATH, so plain `hermes` is still the old CLI. The login item's
+inner script `gateway-service\Hermes_Gateway.vbs` now starts the gateway through that alias
+(`--profile default gateway run --quiet`); the CLI version is kept beside it as
+`Hermes_Gateway.vbs.bak-cli-20261216`. The CLI reports "install out of sync" and plugin
+warnings until it is upgraded or dropped; prefer the app's runtime for anything new.
+
+The Mac is not running Hermes at the moment, so this PC is the only Discord host.
 
 ## Not installed here
 Codex skills are skipped.
