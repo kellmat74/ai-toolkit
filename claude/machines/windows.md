@@ -35,11 +35,21 @@ one-time sign-in on this machine. Check with the app's connector status, or `cla
 list` if a CLI is installed.
 
 ## Hermes on this PC
-Installed (v0.23.0 stable) at `%LOCALAPPDATA%\hermes`, with `hermes` on the User PATH. It runs
-on its own config and skills: `setup.ps1 -Hermes` has NOT been run, because the repo's Hermes
-config comes from an older Hermes (the Mac runs v0.16.0) and some skill names collide with the
-installer's own. API keys are added by hand to `%LOCALAPPDATA%\hermes\.env`. Do not link
-the repo's Hermes config here without a plan.
+Hermes Agent 1.0.6 through the **desktop app** (MSIX package `NousResearch.HermesBundled`,
+installed 2026-12-16). Its home is `%LOCALAPPDATA%\hermes` (config, `.env`, sessions, logs,
+skills), and `hermes` in a terminal resolves to the app's alias
+`%LOCALAPPDATA%\Microsoft\WindowsApps\hermes.exe`, a full CLI (one-shot runs, status, send,
+gateway). It runs on its own config and skills: `setup.ps1 -Hermes` has NOT been run, because
+the repo's Hermes config comes from an older Hermes (the Mac runs v0.16.0) and some skill
+names collide with the installer's own. API keys are added by hand to
+`%LOCALAPPDATA%\hermes\.env`. Do not link the repo's Hermes config here without a plan.
+
+The earlier standalone CLI (0.23.0, November install) was retired on 2026-12-16 because its
+`hermes update` could not catch up a blob-less partial clone to 1.0.6: its `bin`, `hermes-agent`
+checkout, `tools` Python and venv were moved to `%LOCALAPPDATA%\hermes-cli-retired-20261216`
+(about 3 GB, safe to delete once the app has run for a while) and its User PATH entry removed.
+Never run the retired CLI's `hermes uninstall`: the home is shared and it would take the
+config and sessions with it.
 
 Provider: OpenRouter, on FREE models by choice (set with `hermes config set`, the Windows
 config is not linked to the repo): main `nvidia/nemotron-3-ultra-550b-a55b:free`, auxiliary
@@ -53,18 +63,15 @@ gateway auto-starts at login through a Startup folder login item
 to it because the UAC prompt was skipped. Remove it with `hermes gateway uninstall`
 (it hung without a console when tried on 2026-12-16; deleting the .vbs does the same).
 
-**Desktop app (2026-12-16).** The Hermes desktop app (MSIX package
-`NousResearch.HermesBundled`, Hermes Agent 1.0.6) is installed beside the CLI (0.23.0) and
-shares the same home `%LOCALAPPDATA%\hermes`. On first launch it migrated `config.yaml`
-(backups in `backups\config\`), enabled plugins the CLI cannot load, and replaced the
-running gateway with its own bundled runtime. The gateway runs detached, so the app window
-can be closed. Its runtime is reachable as the alias
-`%LOCALAPPDATA%\Microsoft\WindowsApps\hermes.exe` (stable across app updates); the CLI's
-`bin\hermes.exe` comes first on PATH, so plain `hermes` is still the old CLI. The login item's
-inner script `gateway-service\Hermes_Gateway.vbs` now starts the gateway through that alias
-(`--profile default gateway run --quiet`); the CLI version is kept beside it as
-`Hermes_Gateway.vbs.bak-cli-20261216`. The CLI reports "install out of sync" and plugin
-warnings until it is upgraded or dropped; prefer the app's runtime for anything new.
+**Desktop app notes.** On first launch the app migrated `config.yaml` (backups in
+`backups\config\`) and replaced the running gateway with its own bundled runtime. The gateway
+runs detached, so the app window can be closed. The login item's inner script
+`gateway-service\Hermes_Gateway.vbs` starts the gateway through the alias
+(`--profile default gateway run --quiet`); the old CLI version is kept beside it as
+`Hermes_Gateway.vbs.bak-cli-20261216`. Verified 2026-12-16 with the CLI gone: `hermes gateway
+restart` drained and respawned the gateway under the app's Python, Discord reconnected in
+20 s, `gateway.pid` names the package path, a one-shot run answered. `hermes gateway
+uninstall` hangs without a console; deleting the Startup `.vbs` does the same thing.
 
 The Mac is not running Hermes at the moment, so this PC is the only Discord host.
 
