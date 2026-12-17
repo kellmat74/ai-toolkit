@@ -6,8 +6,40 @@ description: How Claude Code invokes and directs the local Hermes agent from the
 # Driving Hermes from Claude Code
 
 Hermes is a self-hosted autonomous agent running locally (see global CLAUDE.md).
-Claude Code drives it through the `hermes` CLI. Check which machine you are on first:
+Claude Code drives it through the `hermes` command. Check which machine you are on first:
 the machine file (`~/.claude/machine.md`) says, and the per-OS sections below differ.
+
+## Windows: two runtimes since 2026-12-16
+
+The Windows PC has the Hermes **desktop app** (MSIX package `NousResearch.HermesBundled`,
+Hermes Agent 1.0.6) installed beside the older **CLI** (0.23.0). They share one home
+(`%LOCALAPPDATA%\hermes`: config, `.env`, sessions, logs, skills), so there is one
+Hermes state and two runtimes that can read it:
+
+| | CLI (old) | Desktop app runtime (preferred) |
+|---|---|---|
+| Command | `%LOCALAPPDATA%\hermes\bin\hermes.exe`, first on PATH, so plain `hermes` | `%LOCALAPPDATA%\Microsoft\WindowsApps\hermes.exe` (app execution alias, stable across app updates) |
+| Version | 0.23.0 | 1.0.6, bundled Python 3.14 under the package's `agent-payload` |
+| Gateway | no longer runs it | runs it, detached; also started at login through the Startup item |
+| State | warns "install out of sync" and skips plugins the app enabled | clean |
+
+**Use the app's alias for anything new on Windows.** Define it once per PowerShell call:
+
+```powershell
+$hermes = "$env:LOCALAPPDATA\Microsoft\WindowsApps\hermes.exe"; & $hermes --cli -z "Reply with the single word OK."
+```
+
+Verified 2026-12-16: that one-shot printed `OK`; `& $hermes status` shows the model,
+providers (Nous Portal, OpenRouter), the running gateway, Discord and the cron jobs;
+`& $hermes gateway run` against a running gateway says "already serves profile 'default',
+nothing to start" and exits 0. The 1.0.6 command set adds `kanban`, `skills`, `bundles`,
+`worktree`, `secrets`, `proxy`, `migrate`, `--in DIR`, `--worktree`, `--continue` and
+`-p/--profile`; `hermes --help` on the alias is the reference.
+
+The app window is a client of the gateway, not its host: closing it leaves the gateway
+running. The app migrated `config.yaml` on first launch (backups in `backups\config\`)
+and enabled plugins (`hermes-mobile-app-connector`, `qqbot`, `weixin`) that the CLI
+cannot load; those warnings in `errors.log` come from CLI runs, not the gateway.
 
 ## Mental model (both machines)
 
@@ -34,6 +66,7 @@ the machine file (`~/.claude/machine.md`) says, and the per-OS sections below di
 | Logs | `~/.hermes/logs` | `%LOCALAPPDATA%\hermes\logs` (`agent.log`, `errors.log`, `gateway.log`, `gui.log`) |
 | Repo skills via `--skills <dir>` | works | does NOT work (see below) |
 | TLS interception (Tirith) | yes, needs CA bundle | no, no bundle exists |
+| Desktop app | not installed | installed, owns the gateway (see above) |
 
 ## One-shot invocation
 
@@ -42,6 +75,7 @@ hermes --cli -z "your instruction here"
 ```
 
 - `--cli` forces the classic REPL instead of the TUI. `-z "..."` is the one-shot prompt.
+  On Windows run it through the app's alias (`& $hermes --cli -z "..."`), see the top.
 - **`--skills` changed between versions.** On v0.16 (Mac) it takes a directory:
   `--skills <repo>/hermes/skills`. On v0.23 (Windows) it takes skill NAMES to preload
   (`-s name1,name2`) and a directory fails immediately with `Error: unknown_skill`
@@ -64,8 +98,10 @@ Capture the transcript to a file:
 
 ## Windows shell notes
 
-- `hermes` lives in `%LOCALAPPDATA%\hermes\bin` on the User PATH. A Claude app session
-  that started before the install does not see it. Refresh PATH per call:
+- Plain `hermes` resolves to the old CLI in `%LOCALAPPDATA%\hermes\bin` (User PATH); the
+  app's alias in `%LOCALAPPDATA%\Microsoft\WindowsApps` comes later on PATH. Call the alias
+  by its full path (the `$hermes` variable above) rather than reordering PATH. A Claude app
+  session that started before an install may not see either; refresh PATH per call:
   `$env:Path = [Environment]::GetEnvironmentVariable('Path','User') + ';' + [Environment]::GetEnvironmentVariable('Path','Machine')`
   or restart the app once.
 - Use the PowerShell tool for `hermes` commands. Git Bash is not on PATH.
@@ -88,12 +124,19 @@ Capture the transcript to a file:
   `config.yaml`, so a model error there can differ from the Discord bot's.
 - Dashboard (port 9119): `hermes dashboard --no-open`, `hermes dashboard --status`,
   `hermes dashboard --stop`.
-- Discord is configured on this PC and the gateway is installed as a login item:
-  `hermes gateway install` fell back to the Startup folder
-  (`Startup\Hermes_Gateway.vbs`) because the UAC prompt was skipped. Check
-  `hermes gateway status`; remove with `hermes gateway uninstall`. Never run
-  `hermes gateway install` or `setup` without the user asking, and never read or print
-  tokens from `.env`.
+- Discord is configured on this PC and the gateway starts at login through the Startup
+  folder item `Startup\Hermes_Gateway.vbs` (`hermes gateway install` fell back to it
+  because the UAC prompt was skipped). Since 2026-12-16 its inner script,
+  `%LOCALAPPDATA%\hermes\gateway-service\Hermes_Gateway.vbs`, starts the gateway through
+  the app's alias (`--profile default gateway run --quiet`); the CLI version is kept beside
+  it as `Hermes_Gateway.vbs.bak-cli-20261216`. `hermes gateway uninstall` hung when run
+  without a console; deleting the Startup `.vbs` does the same thing. Check with
+  `& $hermes gateway status`; the pid file `gateway.pid` in the home shows which runtime
+  is serving. Never run `gateway install` or `setup` without the user asking, and never
+  read or print tokens from `.env`.
+- The gateway is a singleton per host: a second `gateway run`, from either runtime, exits
+  with "already serves profile 'default'". Whichever runtime starts first after login owns
+  it, which is why the login item points at the app's alias.
 
 ## Approval gates
 
@@ -126,7 +169,9 @@ To send into a configured platform (Discord, etc.) rather than spawn an agent:
 hermes send <platform> "message"     # e.g. for scripts / cron / CI
 ```
 
-Needs a configured platform. None is configured on the Windows PC yet.
+Needs a configured platform. On the Windows PC that is Discord (own bot, home channel
+gets the gateway's startup notification). `send` goes through the gateway, so check
+`gateway status` first.
 
 ## Direct API calls (macOS TLS gotcha)
 
