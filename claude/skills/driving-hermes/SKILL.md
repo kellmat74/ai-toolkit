@@ -16,8 +16,8 @@ The Windows PC runs Hermes through the **desktop app** (MSIX package
 `agent-payload`). The home is `%LOCALAPPDATA%\hermes` (config, `.env`, sessions, logs,
 skills). Plain `hermes` in a terminal is the app's execution alias
 `%LOCALAPPDATA%\Microsoft\WindowsApps\hermes.exe`, a full CLI that is stable across app
-updates. The older standalone CLI (0.23.0) was retired the same day; its files sit in
-`%LOCALAPPDATA%\hermes-cli-retired-20261216` and nothing should run them.
+updates. The older standalone CLI (0.23.0) was removed the same day; the login boot was
+verified afterwards (gateway up under the app's Python, Discord connected, app window closed).
 
 Verified 2026-12-16 with the old CLI gone: `hermes --cli -z "Reply with the single word
 OK."` printed `OK`; `hermes status` shows the model, providers (Nous Portal, OpenRouter),

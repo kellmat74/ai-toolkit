@@ -46,10 +46,10 @@ names collide with the installer's own. API keys are added by hand to
 
 The earlier standalone CLI (0.23.0, November install) was retired on 2026-12-16 because its
 `hermes update` could not catch up a blob-less partial clone to 1.0.6: its `bin`, `hermes-agent`
-checkout, `tools` Python and venv were moved to `%LOCALAPPDATA%\hermes-cli-retired-20261216`
-(about 3 GB, safe to delete once the app has run for a while) and its User PATH entry removed.
-Never run the retired CLI's `hermes uninstall`: the home is shared and it would take the
-config and sessions with it.
+checkout, `tools` Python and venv were deleted after a reboot proved the app's gateway starts at
+login on its own, and its User PATH entry was removed. The `.env`, config, sessions, skills and
+logs in the home were untouched. If a standalone CLI is ever installed again, never run its
+`hermes uninstall`: the home is shared and it would take the config and sessions with it.
 
 Provider: OpenRouter, on FREE models by choice (set with `hermes config set`, the Windows
 config is not linked to the repo): main `nvidia/nemotron-3-ultra-550b-a55b:free`, auxiliary
